@@ -130,11 +130,26 @@ age_matrix <- function(prefix) {
 }
 k_age <- age_matrix("R")
 d_age <- age_matrix("NRec")
-both_recruits <- !is.na(number(m$TotalRecruits)) & !is.na(number(m$NTotRec))
+knb_total <- number(m$TotalRecruits)
+dfo_total <- number(m$NTotRec)
+both_recruits <- !is.na(knb_total) & !is.na(dfo_total)
+totals_agree <- within_one(knb_total, dfo_total)
 ages_agree <- rowSums(k_age > 0 & d_age > 0 & abs(k_age - d_age) > 1) == 0
 show("Stock-years with a recruit total in both", sum(both_recruits))
 show("... where every age class that both report agrees", sum(both_recruits & ages_agree))
-show("... where the recruit totals agree", sum(within_one(number(m$TotalRecruits), number(m$NTotRec))))
+show("... where recruit totals agree within one fish", sum(totals_agree))
+
+# Give each stock-year outside the one-fish tolerance equal weight.
+different <- both_recruits & !totals_agree
+show("... where recruit totals differ by more than one fish", sum(different))
+if (!any(different)) stop("No recruit totals differ by more than one fish.")
+if (any(dfo_total[different] <= 0)) stop("A percentage difference requires a positive DFO total.")
+pct_diff <- 100 * abs(knb_total[different] - dfo_total[different]) / dfo_total[different]
+quartiles <- quantile(pct_diff, c(0.25, 0.5, 0.75), names = FALSE)
+show("Median absolute difference for those stock-years (% of DFO total)", round(quartiles[2], 1))
+show("25th to 75th percentile (% of DFO total)", sprintf("%.1f to %.1f", quartiles[1], quartiles[3]))
+show("Interquartile range (percentage points)", round(quartiles[3] - quartiles[1], 1))
+
 both_spawners <- !is.na(number(m$TotalEscapement)) & !is.na(number(m$EFS))
 show("Stock-years with KNB escapement and DFO effective female spawners", sum(both_spawners))
 show("... where the two are equal", sum(within_one(number(m$TotalEscapement), number(m$EFS))))
